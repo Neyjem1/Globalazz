@@ -392,6 +392,7 @@ app.post('/api/fetch',auth,async(q,r)=>{const link=await expand(canon(q.body&&q.
  if(out){try{if(out.desc)out.desc=await tr(out.desc)}catch{}out.opts=await trOpts(out.opts);out.attrs=await trAttrs(out.attrs||[]);if(out.shop&&/[\u4e00-\u9fff]/.test(out.shop)){try{out.shop=await tr(out.shop)}catch{}}if(out.brand&&CJK.test(out.brand)){try{out.brand=s(await tr(out.brand),60)}catch{}}return r.json(out)}
  try{r.json({...await lookup(link),via:'page',apiError})}catch(e){r.json({link,title:'',img:'',cny:0,blocked:true,via:'page',apiError})}});
 // ---- Toplu əlavə: link siyahısı arxa planda məhsullara çevrilir (mövcud məhsullar toxunulmaz qalır, təkrar linklər keçilir) ----
+const JUNK=/淘[寶宝]海外|天[貓猫].{0,4}淘[寶宝]|^(淘宝网|天猫|阿里巴巴|taobao|tmall)[\s\-]*$/i;
 const BJ={running:false,total:0,done:0,ok:0,skip:0,fail:0,errors:[],stop:false};
 async function bulkOne(raw0,cat,kg){
  const link=await expand(canon(raw0));if(!link)throw new Error('Düzgün link deyil');
@@ -399,7 +400,9 @@ async function bulkOne(raw0,cat,kg){
  if(id&&db.products.some(p=>itemId(p.link)===id))return 'skip';
  const raw=await rawAny(link);const j=parseItem(raw);
  if(!j.title)throw new Error('Məlumat gəlmədi');
- let az='';try{az=await tr(j.title)}catch{}
+ if(JUNK.test(j.title))throw new Error('Real məhsul deyil (Taobao ümumi səhifəsi gəldi)');
+ let az='';for(let n=0;n<3&&(!az||CJK.test(az));n++){try{az=await tr(j.title)}catch{}if(!az||CJK.test(az))await new Promise(x=>setTimeout(x,800*(n+1)))}
+ if(!az||(az.match(/[\u4e00-\u9fff]/g)||[]).length>3)throw new Error('Ad tərcümə olunmadı');
  let desc=j.desc||'';if(desc){try{desc=await tr(desc)}catch{}}
  const opts=await trOpts(j.opts||[]),attrs=await trAttrs(j.attrs||[]);
  let shop=j.shop||'';if(CJK.test(shop)){try{shop=await tr(shop)}catch{}}
